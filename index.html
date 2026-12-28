@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard de ventas · Osuhome y Osumueble</title>
-<meta name="claude:search" content="Dashboard de ventas de dos negocios de muebles y colchones: ventas por línea productiva y por local, tendencias diarias, semanales y mensuales, métodos de pago, vendedores y estado de pedidos. Incluye un evaluador para subir el Excel o pegar la respuesta del Apps Script y ver cómo queda antes de publicar. Panel lateral azul oscuro con tarjetas blancas y gráficas de barras apiladas.">
+<title>Nómina · Osu</title>
+<meta name="claude:search" content="Dashboard de nómina: consolidado de pagos semanales a colaboradores, por colaborador, cargo, concepto (fijo, producción, descuentos) y mes, con plantilla descargable y carga de archivos que se guardan en Google Sheets.">
 <style>
   :root{
     --navy:#1c2f4a; --navy-2:#24395a; --bg:#eef1f5; --card:#ffffff;
@@ -86,93 +86,109 @@
     .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
     .c5,.c7,.c6{grid-column:span 12}
   }
+  a.nav{box-sizing:border-box}
+  .load{margin-bottom:14px;border:1px dashed #9fb0c6}
+  .loadhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+  .loadbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .loadbtns .btn{margin:0}
+  .prevbox{margin-top:12px;background:#f6f8fb;border-radius:8px;padding:10px 14px}
+  .prevbox.mal{background:#fdf1f0}
+  .scroll.short{max-height:200px}.scroll.tall{max-height:480px}
+  .avisos{font-size:12.5px;margin:6px 0;padding-left:18px;color:#5f6b7a}
+  .chk{font-size:13px;display:flex;gap:6px;align-items:center}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  .btn.mini{padding:3px 9px;font-size:12px;margin:0}
+  td.obs{max-width:340px;white-space:normal;color:#5f6b7a;font-size:12px}
+  tr.nueva td{background:#fff6e0}
+  tr.tot td{font-weight:650;border-top:2px solid var(--line)}
+  #tPivot th,#tPivot td{white-space:nowrap}
+  #tPivot .stick{position:sticky;left:0;background:#fff;z-index:1}
+  #tPivot th.stick{z-index:2}
 </style>
 </head>
 <body>
 <div class="app">
   <aside>
-    <div class="brand"><div class="logo">OSU</div><b>DASHBOARDS</b><small>Osuhome · Osumueble</small></div>
-    <button class="nav on" data-dash="osuhome">Osuhome</button>
-    <button class="nav" data-dash="osumueble">Osumueble</button>
-    <a class="nav" href="nomina.html">Nómina</a>
-    <div class="upd"><div id="upd"></div><a href="#evaluar" style="color:#9fb0c6;display:inline-block;margin-top:10px">Evaluar un archivo</a></div>
+    <div class="brand"><div class="logo">OSU</div><b>NÓMINA</b><small>Osu</small></div>
+    <a class="nav on" href="./" aria-current="page">Nómina</a>
+    <div class="upd"><div id="upd">Conectando…</div></div>
   </aside>
   <main>
     <header>
-      <h1 id="title">Osuhome <span>Ventas por línea productiva</span></h1>
+      <h1>Nómina <span>Consolidado de pagos a colaboradores</span></h1>
       <div class="filters">
         <label>Desde <input type="date" id="fFrom"></label>
         <label>Hasta <input type="date" id="fTo"></label>
-        <label id="fGroupLab">Línea <select id="fGroup"></select></label>
+        <label>Colaborador <select id="fPer"></select></label>
+        <label>Cargo <select id="fCargo"></select></label>
+        <button class="btn sec" id="fReset" style="margin:0">Todo el periodo</button>
       </div>
     </header>
 
-    <section class="card eval" id="evalCard" hidden>
-      <h2>Evaluar mis documentos</h2>
-      <p class="hint">Sube el archivo (en Google Sheets: Archivo › Descargar › .xlsx) o pega lo que devuelve tu Apps Script. Se procesa aquí mismo, con la misma lógica del Apps Script, y no se sube a ningún lado.</p>
-      <div class="evalgrid">
-        <label class="drop">Archivo Osuhome<input type="file" id="upOsuhome" accept=".xlsx,.xls,.ods,.csv"></label>
-        <label class="drop">Archivo Osumueble<input type="file" id="upOsumueble" accept=".xlsx,.xls,.ods,.csv"></label>
-        <div><textarea id="jsonIn" placeholder="Pega aquí la respuesta de tu URL .../exec"></textarea>
-          <button class="btn" id="jsonBtn">Evaluar respuesta del Apps Script</button></div>
+    <section class="card load" id="loadCard">
+      <div class="loadhead">
+        <div>
+          <h2>Cargar documentos de nómina</h2>
+          <p class="hint">1. Descarga la plantilla · 2. Llénala (una fila por colaborador y por pago) · 3. Súbela aquí, revisa y guarda.</p>
+        </div>
+        <div class="loadbtns">
+          <a class="btn sec" id="dlTpl" href="plantilla_nomina.xlsx" download="Plantilla_nomina_Osu.xlsx">Descargar plantilla</a>
+          <label class="btn" for="upFile">Subir archivo lleno</label>
+          <input type="file" id="upFile" accept=".xlsx,.xls,.ods,.csv" hidden>
+        </div>
       </div>
-      <div id="evalOut"></div>
-      <button class="btn sec" id="evalReset" hidden>Volver a los datos de muestra</button>
+      <div id="prev"></div>
+      <details id="cargasBox" style="margin-top:10px">
+        <summary>Historial de cargas (<span id="nCargas">0</span>)</summary>
+        <div class="scroll" style="margin-top:8px"><table id="tCargas"></table></div>
+      </details>
     </section>
 
     <section class="kpis">
-      <div class="kpi"><div class="lab">Ventas totales</div><div class="val" id="kTotal">–</div><div class="sub" id="kTotalSub"></div></div>
-      <div class="kpi"><div class="lab">Pedidos</div><div class="val" id="kN">–</div><div class="sub" id="kNSub"></div></div>
-      <div class="kpi"><div class="lab">Ticket promedio</div><div class="val" id="kAvg">–</div><div class="sub">valor venta / pedido</div></div>
-      <div class="kpi"><div class="lab">Saldo por cobrar</div><div class="val" id="kSaldo">–</div><div class="sub" id="kSaldoSub"></div></div>
+      <div class="kpi"><div class="lab">Total pagado</div><div class="val" id="kTotal">–</div><div class="sub" id="kTotalSub"></div></div>
+      <div class="kpi"><div class="lab">Pagos (fechas)</div><div class="val" id="kN">–</div><div class="sub" id="kNSub"></div></div>
+      <div class="kpi"><div class="lab">Colaboradores</div><div class="val" id="kPer">–</div><div class="sub" id="kPerSub"></div></div>
+      <div class="kpi"><div class="lab">Promedio por pago</div><div class="val" id="kAvg">–</div><div class="sub" id="kAvgSub"></div></div>
     </section>
 
     <section class="grid">
       <div class="card c5">
-        <h2 id="hGroup">Ventas totales por línea productiva</h2>
-        <p class="hint">Suma de Valor_venta_total · % del total</p>
-        <div class="bars" id="groupBars"></div>
-        <div id="subWrap" style="margin-top:18px;display:none">
-          <h2 style="font-size:13.5px">Detalle por punto de venta (ID_Local)</h2>
-          <div class="bars" id="subBars"></div>
-        </div>
+        <h2>Total pagado por colaborador</h2>
+        <p class="hint">Suma de Total_pagado · % del total</p>
+        <div class="bars" id="perBars"></div>
+        <button class="btn sec" id="perMore" hidden>Ver todos</button>
       </div>
       <div class="card c7">
-        <h2>Tendencia de ventas</h2>
-        <p class="hint" id="trendHint">Ventas por día, apiladas por línea</p>
-        <div class="tools"><div class="seg" id="trendGran"><button data-g="day" class="on">Día</button><button data-g="week">Semana</button><button data-g="month">Mes</button></div>
+        <h2>Tendencia de la nómina</h2>
+        <p class="hint">Pagado por periodo, por concepto. Los descuentos van debajo de cero; los puntos son el total neto.</p>
+        <div class="tools"><div class="seg" id="gran"><button data-g="week">Semana</button><button data-g="month" class="on">Mes</button></div>
         <div class="seg" data-chart="cTrend" aria-label="Qué mostrar"><button data-v="bars" aria-pressed="true">Barras</button><button data-v="points" aria-pressed="true">Puntos</button><button data-v="trend" aria-pressed="true">Tendencia</button></div></div>
         <div class="chart tall"><canvas id="cTrend"></canvas></div>
       </div>
 
       <div class="card c5">
-        <h2>Métodos de pago</h2>
-        <p class="hint">Dinero recibido por medio de pago</p>
-        <div class="bars" id="payBars"></div>
-        <div id="payNote"></div>
+        <h2>Conceptos</h2>
+        <p class="hint">Cómo se compone lo pagado</p>
+        <div class="bars" id="conBars"></div>
+        <div id="conNote"></div>
       </div>
       <div class="card c7">
-        <h2>Tendencia de métodos de pago</h2>
-        <p class="hint">Recaudo por medio de pago en el tiempo</p>
-        <div class="tools"><div class="seg" id="payGran"><button data-g="day" class="on">Día</button><button data-g="week">Semana</button><button data-g="month">Mes</button></div>
-        <div class="seg" data-chart="cPay" aria-label="Qué mostrar"><button data-v="bars" aria-pressed="true">Barras</button><button data-v="points" aria-pressed="true">Puntos</button><button data-v="trend" aria-pressed="true">Tendencia</button></div></div>
-        <div class="chart"><canvas id="cPay"></canvas></div>
+        <h2>Por cargo</h2>
+        <p class="hint">Total pagado por cargo</p>
+        <div class="bars" id="cargoBars"></div>
       </div>
 
-      <div class="card c6">
-        <h2>Ventas por vendedor</h2>
-        <p class="hint">Top vendedores en el periodo</p>
-        <div class="bars" id="sellerBars"></div>
-      </div>
-      <div class="card c6">
-        <h2>Estado de los pedidos</h2>
-        <p class="hint">Número de pedidos y valor por estado</p>
-        <div class="bars" id="stateBars"></div>
+      <div class="card c12">
+        <div class="tools" style="justify-content:space-between">
+          <div><h2>Consolidado por colaborador y mes</h2><p class="hint" style="margin:0">Total pagado en cada mes</p></div>
+          <button class="btn sec" id="xlsOut" style="margin:0">Descargar consolidado (.xlsx)</button>
+        </div>
+        <div class="scroll tall" style="margin-top:10px"><table id="tPivot"></table></div>
       </div>
 
       <div class="card c12">
         <details>
-          <summary>Ver tabla de ventas (<span id="nRows">0</span> filas)</summary>
+          <summary>Ver todos los pagos (<span id="nRows">0</span> filas)</summary>
           <div class="scroll" style="margin-top:10px"><table id="tbl"></table></div>
         </details>
       </div>
@@ -182,136 +198,62 @@
 </div>
 
 <script src="config.js"></script>
-<script src="procesar.js"></script>
+<script src="nomina.js"></script>
 <script src="vendor/chart.umd.js"></script>
 <script>window.Chart || document.write('<script src="chart.umd.js"><\/script>');</script>
 <script>
 const COLORS = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8']
   .map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
-const DASH = {
-  osuhome:  {name:'Osuhome',  sub:'Ventas por línea productiva', dim:'Línea', file:'data/osuhome.json',
-             order:['Colchonera','Salas','Basecamas','Espumera']},
-  osumueble:{name:'Osumueble',sub:'Ventas por local',            dim:'Local', file:'data/osumueble.json',
-             order:['Mosquera','Fontibon','Digital','Ferias']},
-};
-const PAY_ORDER = ['Efectivo','QR Banco','ADDI','Sistecrédito','Bold','Nequi','Daviplata','Redeban','VANTI','Prami'];
-const cop = n => '$ ' + Math.round(n).toLocaleString('es-CO');
-const copShort = n => n >= 1e6 ? '$ ' + (n/1e6).toLocaleString('es-CO',{maximumFractionDigits:1}) + ' M'
-                    : n >= 1e3 ? '$ ' + Math.round(n/1e3) + ' mil' : '$ ' + Math.round(n);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
-let cur = 'osuhome', data = {}, charts = {}, gran = {trend:'day', pay:'day'};
-const subido = {};   // datos cargados en el evaluador (archivo o JSON pegado)
+const CON = [
+  {k:'Fijo', f:r => r.fijo || 0, c:COLORS[0]},
+  {k:'Producción', f:r => r.produccion || 0, c:COLORS[2]},
+  {k:'Otros pagos', f:r => r.otros || 0, c:COLORS[3]},
+  {k:'Sin desglose', f:r => sinDesglose(r), c:'#9aa5b4'},
+  {k:'Descuentos', f:r => -(r.descuentos || 0), c:COLORS[7]},
+];
 const API = (window.CONFIG && window.CONFIG.APPS_SCRIPT_URL || '').trim();
-
-// ---------- Fuentes de datos ----------
-// 1) Dentro de Claude: lee los Google Sheets en vivo con el conector del usuario.
-// 2) En GitHub Pages: lee la URL del Apps Script.
-// 3) Sin ninguna: datos de muestra (si existen).
-const SHEETS = (window.CONFIG && window.CONFIG.SHEETS) || {};
 const MIN = (window.CONFIG && window.CONFIG.RECARGAR_MINUTOS) || 1;
-const live = {}, esperando = {};
-let mcpListo = null, mcpEstado = '';
+const cop = n => (n < 0 ? '−' : '') + '$ ' + Math.abs(Math.round(n)).toLocaleString('es-CO');
+const copShort = n => { const a = Math.abs(n), s = n < 0 ? '−' : '';
+  return a >= 1e6 ? s + '$ ' + (a/1e6).toLocaleString('es-CO',{maximumFractionDigits:1}) + ' M' : a >= 1e3 ? s + '$ ' + Math.round(a/1e3) + ' mil' : s + '$ ' + Math.round(a); };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const fmtFecha = iso => { const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; };
 
-function celdas(payload){
-  let p = payload;
-  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return null; } }
-  const sheets = p && ((p.content && p.content.sheets) || p.sheets);
-  const rows = sheets && sheets[0] && sheets[0].data && sheets[0].data[0] && sheets[0].data[0].rowData;
-  if (!rows) return null;
-  return rows.map(r => (r.values || []).map(c => {
-    const v = c && c.effectiveValue; if (!v) return null;
-    return v.numberValue ?? v.stringValue ?? v.boolValue ?? null;
-  }));
-}
-function payloadDe(result){
-  if (!result) return null;
-  if (result.payload != null) return result.payload;
-  const t = (result.content || []).find(b => b.type === 'text');
-  return t ? t.text : null;
-}
-function conectarMcp(){
-  if (mcpListo) return mcpListo;
-  mcpListo = (window.claude && window.claude.use) ? window.claude.use('mcp').catch(() => null) : Promise.resolve(null);
-  return mcpListo;
-}
-function vigilar(key){
-  if (esperando[key]) return esperando[key];
-  esperando[key] = new Promise(async listo => {
-    const sh = SHEETS[key];
-    const mcp = sh ? await conectarMcp() : null;
-    if (!mcp) { mcpEstado = ''; return listo(null); }
-    let primero = true;
-    const fin = v => { if (primero) { primero = false; listo(v); } };
-    try {
-      mcp.watchTool('Google Sheets', 'get_spreadsheet', {
-        spreadsheetId: sh.id, ranges: [`'${sh.hoja}'!A:AU`], includeGridData: true,
-        fields: ['sheets.data.rowData.values.effectiveValue']
-      }, ev => {
-        if (ev.type === 'data') {
-          const filas = celdas(payloadDe(ev.result));
-          if (!filas) { mcpEstado = 'La respuesta de Google Sheets no trae filas.'; return fin(null); }
-          const j = Procesar.procesar(filas);
-          j.dimension = DASH[key].dim;
-          const t = ev.cache && ev.cache.storedAt ? new Date(ev.cache.storedAt) : new Date();
-          j.actualizado = t.toLocaleString('es-CO', {dateStyle:'short', timeStyle:'short'});
-          j.fuente = 'Google Sheets en vivo';
-          live[key] = j; mcpEstado = '';
-          if (primero) fin(j); else if (cur === key && !subido[key]) render();
-        } else if (ev.type === 'error') {
-          const e = ev.error || {};
-          mcpEstado = 'No pude leer Google Sheets' + (e.code ? ` (${e.code})` : '') + (e.message ? ': ' + e.message : '');
-          fin(null); if (cur === key) render();
-        }
-      }, { refetchInterval: MIN * 60 * 1000 });
-    } catch (e) { mcpEstado = 'No pude leer Google Sheets: ' + e.message; fin(null); }
-  });
-  return esperando[key];
-}
+let base = {filas:[], cargas:[], actualizado:'—'}, estado = 'cargando', errorApi = '';
+let pend = null;            // archivo revisado y aún no guardado
+let gran = 'month', verTodos = false, charts = {};
 
-async function load(key){
-  if (subido[key]) return subido[key];
-  if (live[key]) return live[key];
-  if (data[key]) return data[key];
-  const v = await vigilar(key);
-  if (v) return v;
-  if (API){
-    try {
-      const r = await fetch(API + (API.includes('?') ? '&' : '?') + 'negocio=' + key);
-      const j = await r.json();
-      if (!j.error){ j.fuente = 'Google Sheets en vivo'; return data[key] = j; }
-      console.warn('Apps Script:', j.error);
-    } catch (e) { console.warn('No se pudo leer el Apps Script', e); }
-  }
+function sinDesglose(r){
+  const hay = r.fijo != null || r.produccion != null || r.otros != null || r.descuentos != null;
+  return hay ? 0 : (r.total || 0);
+}
+function num(v){ return v == null || v === '' ? null : Number(v); }
+function limpiar(f){ ['fijo','produccion','otros','descuentos','total'].forEach(k => f[k] = num(f[k])); return f; }
+
+// ---------- Datos ----------
+async function cargarBase(){
+  if (!API){ estado = 'sin-api'; return; }
   try {
-    const r = await fetch(DASH[key].file + '?t=' + Date.now());
-    const j = await r.json(); j.fuente = 'Datos de muestra, sin conexión';
-    return data[key] = j;
-  } catch (e) {
-    return data[key] = {ventas:[], descartadas:[], avisos:['No hay conexión con los datos.'], actualizado:'—', fuente:'Sin conexión'};
-  }
+    const r = await fetch(API + (API.includes('?') ? '&' : '?') + 'modulo=nomina&t=' + Date.now());
+    const j = await r.json();
+    if (j.error){ estado = 'error'; errorApi = j.error; return; }
+    j.filas.forEach(limpiar); base = j; estado = 'ok'; errorApi = '';
+  } catch (e) { estado = 'error'; errorApi = 'No pude conectar con el Apps Script (' + e.message + ').'; }
 }
-// color fijo por entidad: no cambia al filtrar
-function colorMap(keys){ const m = {}; keys.forEach((k,i) => m[k] = COLORS[i % COLORS.length]); return m; }
-
-function bucket(iso, g){
-  const d = new Date(iso + 'T00:00:00');
-  if (g === 'month') return iso.slice(0,7);
-  if (g === 'week'){ const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); return d.toISOString().slice(0,10); }
-  return iso;
-}
-function fmtBucket(k, g){
-  const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  if (g === 'month'){ const [y,m] = k.split('-'); return M[+m-1] + ' ' + y; }
-  const [y,m,d] = k.split('-'); return (g==='week'?'sem ':'') + (+d) + ' ' + M[+m-1];
+function todas(){
+  if (!pend || !pend.ver || pend.res.errores.length) return base.filas;
+  const ya = new Set(base.filas.map(Nomina.clave));
+  return base.filas.concat(pend.res.filas.filter(f => !ya.has(Nomina.clave(f)) || pend.reemplazar).map(f => ({...f, _nueva:true})));
 }
 
+// ---------- Gráficas (mismo estilo que los dashboards de ventas) ----------
 function barsHTML(rows, total, colors){
-  const max = Math.max(...rows.map(r => r.v), 1);
+  const max = Math.max(...rows.map(r => Math.abs(r.v)), 1);
   return rows.map(r => `
     <div class="bar-row" title="${esc(r.k)}: ${cop(r.v)}">
       <div><span class="sw" style="background:${colors?.[r.k] || 'var(--navy)'}"></span>${esc(r.k)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(r.v/max*100).toFixed(1)}%;background:${colors?.[r.k] || 'var(--navy)'}"></div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(Math.abs(r.v)/max*100).toFixed(1)}%;background:${colors?.[r.k] || 'var(--navy)'}"></div></div>
       <div class="v">${copShort(r.v)}<small>${r.extra ?? (total ? (r.v/total*100).toFixed(1)+'%' : '')}</small></div>
     </div>`).join('') || '<p class="hint">Sin datos en el periodo.</p>';
 }
@@ -319,25 +261,25 @@ function sumBy(rows, keyFn, valFn){
   const m = new Map(); rows.forEach(r => { const k = keyFn(r); m.set(k, (m.get(k)||0) + valFn(r)); });
   return [...m].map(([k,v]) => ({k,v})).sort((a,b) => b.v - a.v);
 }
-
-// ---------- Tendencia (regresión lineal por mínimos cuadrados) ----------
+function bucket(iso, g){
+  if (g === 'month') return iso.slice(0,7);
+  const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - (d.getDay()+6)%7);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtBucket(k, g){
+  if (g === 'month'){ const [y,m] = k.split('-'); return M[+m-1] + ' ' + y.slice(2); }
+  const [y,m,d] = k.split('-'); return (+d) + ' ' + M[+m-1] + ' ' + y.slice(2);
+}
 function linreg(ys){
-  const n = ys.length; if (n < 2) return null;
+  const n = ys.length; if (n < 3) return null;
   let sx = 0, sy = 0, sxy = 0, sxx = 0;
   ys.forEach((y, x) => { sx += x; sy += y; sxy += x*y; sxx += x*x; });
   const d = n*sxx - sx*sx; if (!d) return null;
   const m = (n*sxy - sx*sy) / d, b = (sy - m*sx) / n;
-  return {m, fit: ys.map((_, x) => b + m*x), mean: sy / n};
+  return ys.map((_, x) => b + m*x);
 }
-function tendencia(ys){
-  const r = ys.length >= 3 ? linreg(ys) : null;
-  if (!r || !r.mean) return null;
-  return {fit: r.fit};
-}
-const vista = {cTrend:{bars:true, points:true, trend:true}, cPay:{bars:true, points:true, trend:true}};
-const excluidas = {cTrend:new Set(), cPay:new Set()};   // series apagadas desde la leyenda
+const vista = {cTrend:{bars:true, points:true, trend:true}}, excluidas = {cTrend:new Set()};
 const NAVY = '#1c2f4a', GRIS = '#8a94a3';
-
 function recalcular(ch){
   const id = ch.canvas.id, v = vista[id], ds = ch.data.datasets;
   const barras = ds.filter(d => d._tipo === 'bar');
@@ -345,31 +287,28 @@ function recalcular(ch){
   barras.forEach(d => d.hidden = !v.bars || excluidas[id].has(d.label));
   const dTot = ds.find(d => d._tipo === 'total'), dTen = ds.find(d => d._tipo === 'trend');
   dTot.data = tot; dTot.hidden = !v.points;
-  const t = tendencia(tot);
-  dTen.data = t ? t.fit : tot.map(() => null); dTen.hidden = !v.trend || !t;
+  const t = linreg(tot); dTen.data = t || tot.map(() => null); dTen.hidden = !v.trend || !t;
 }
-
 function stackedChart(id, labels, series, colors){
   charts[id]?.destroy();
   const barras = series.map(s => ({_tipo:'bar', type:'bar', stack:'barras', order:3, label:s.k, data:s.data, backgroundColor:colors[s.k],
-           borderColor:'#fff', borderWidth:{top:2}, borderRadius:{topLeft:4, topRight:4}, borderSkipped:'bottom', maxBarThickness:34}));
-  const total = {_tipo:'total', type:'line', stack:'total', order:1, label:'Total del periodo', data:[], borderColor:NAVY, backgroundColor:'#fff',
-           borderWidth:1.5, pointRadius:5, pointHoverRadius:7, pointBorderWidth:2, pointBorderColor:NAVY, pointBackgroundColor:'#fff', tension:0, spanGaps:true};
+    borderColor:'#fff', borderWidth:{top:2}, borderRadius:{topLeft:4, topRight:4}, borderSkipped:'bottom', maxBarThickness:34}));
+  const total = {_tipo:'total', type:'line', stack:'total', order:1, label:'Total neto pagado', data:[], borderColor:NAVY, backgroundColor:'#fff',
+    borderWidth:1.5, pointRadius:4, pointHoverRadius:6, pointBorderWidth:2, pointBorderColor:NAVY, pointBackgroundColor:'#fff', tension:0, spanGaps:true};
   const trend = {_tipo:'trend', type:'line', stack:'trend', order:0, label:'Línea de tendencia', data:[], borderColor:GRIS, borderWidth:2,
-           borderDash:[6,4], pointRadius:0, pointHoverRadius:0, fill:false};
+    borderDash:[6,4], pointRadius:0, pointHoverRadius:0, fill:false};
   charts[id] = new Chart(document.getElementById(id), {
     data:{labels, datasets:[...barras, total, trend]},
     options:{
       responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{
-        legend:{position:'bottom',
-          labels:{boxWidth:10, boxHeight:10, usePointStyle:true, font:{size:12},
-            generateLabels:ch => ch.data.datasets.map((d, i) => ({
-              text:d.label, datasetIndex:i, fontColor:'#1b2430',
-              hidden:d._tipo === 'bar' ? excluidas[id].has(d.label) : !vista[id][d._tipo === 'total' ? 'points' : 'trend'],
-              fillStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? '#fff' : GRIS,
-              strokeStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? NAVY : GRIS,
-              lineWidth:2, pointStyle:d._tipo === 'bar' ? 'rectRounded' : d._tipo === 'total' ? 'circle' : 'line'}))},
+        legend:{position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, font:{size:12},
+          generateLabels:ch => ch.data.datasets.map((d, i) => ({
+            text:d.label, datasetIndex:i, fontColor:'#1b2430',
+            hidden:d._tipo === 'bar' ? excluidas[id].has(d.label) : !vista[id][d._tipo === 'total' ? 'points' : 'trend'],
+            fillStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? '#fff' : GRIS,
+            strokeStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? NAVY : GRIS,
+            lineWidth:2, pointStyle:d._tipo === 'bar' ? 'rectRounded' : d._tipo === 'total' ? 'circle' : 'line'}))},
           onClick:(e, item, legend) => {
             const ch = legend.chart, d = ch.data.datasets[item.datasetIndex];
             if (d._tipo === 'bar') { excluidas[id].has(d.label) ? excluidas[id].delete(d.label) : excluidas[id].add(d.label); }
@@ -381,7 +320,7 @@ function stackedChart(id, labels, series, colors){
       },
       scales:{
         x:{stacked:true, grid:{display:false}, ticks:{font:{size:11}, color:'#5f6b7a', maxRotation:0, autoSkipPadding:10}},
-        y:{stacked:true, beginAtZero:true, grid:{color:'#eef0f4'}, border:{display:false}, ticks:{font:{size:11}, color:'#5f6b7a', callback:v => copShort(v)}}
+        y:{stacked:true, grid:{color:'#eef0f4'}, border:{display:false}, ticks:{font:{size:11}, color:'#5f6b7a', callback:v => copShort(v)}}
       }
     }
   });
@@ -390,184 +329,204 @@ function stackedChart(id, labels, series, colors){
 function pintarBotones(id){
   document.querySelectorAll(`.seg[data-chart=${id}] button`).forEach(b => b.setAttribute('aria-pressed', vista[id][b.dataset.v]));
 }
-function series(rows, keyFn, valFn, g){
-  const labels = [...new Set(rows.map(r => bucket(r.fecha, g)))].sort();
-  const m = {};
-  rows.forEach(r => { const b = bucket(r.fecha, g); const parts = keyFn(r);
-    parts.forEach(([k,v]) => { (m[k] ??= {})[b] = (m[k][b]||0) + v; }); });
-  return {labels, keys:Object.keys(m), get:k => labels.map(l => m[k][l] || 0)};
+
+// ---------- Pintar ----------
+function opciones(sel, vals, todos){
+  const v = sel.value;
+  sel.innerHTML = `<option value="">${todos}</option>` + vals.map(x => `<option>${esc(x)}</option>`).join('');
+  if (vals.includes(v)) sel.value = v;
 }
+function render(){
+  const filas = todas();
+  const upd = document.getElementById('upd');
+  upd.innerHTML = estado === 'ok' ? `Base de nómina:<br><b>${esc(base.actualizado)}</b><br><span class="src">Google Sheets · Nomina_BD</span><br>Se actualiza sola cada ${MIN} min`
+    : estado === 'cargando' ? 'Conectando con el Apps Script…'
+    : `<span style="color:#ffb4a8">${esc(estado === 'sin-api' ? 'Falta la URL del Apps Script en config.js.' : errorApi)}</span><br>Puedes revisar un archivo igual, pero no guardarlo.`;
 
-async function render(){
-  if (!live[cur] && !data[cur] && !subido[cur]) document.getElementById('upd').textContent = 'Conectando con Google Sheets…';
-  const cfg = DASH[cur], d = await load(cur);
-  document.getElementById('title').innerHTML = `${cfg.name} <span>${cfg.sub}</span>`;
-  document.getElementById('upd').innerHTML = `Datos actualizados:<br><b>${esc(d.actualizado)}</b><br><span class="src">${esc(d.fuente || '')}</span>` + (mcpEstado ? `<br><span style="color:#ffb4a8">${esc(mcpEstado)}</span>` : '') + (live[cur] ? `<br>Se actualiza solo cada ${MIN} min` : '');
-  document.getElementById('hGroup').textContent = 'Ventas totales por ' + (cur==='osuhome' ? 'línea productiva' : 'local');
-  document.getElementById('trendHint').textContent = 'Ventas apiladas por ' + (cur==='osuhome' ? 'línea' : 'local');
-
-  // filtros
-  const fG = document.getElementById('fGroup');
-  document.getElementById('fGroupLab').firstChild.textContent = cfg.dim + ' ';
-  const groups = [...new Set([...cfg.order, ...d.ventas.map(v => v.grupo)])].filter(g => d.ventas.some(v => v.grupo === g));
-  if (fG.dataset.dash !== cur){
-    fG.innerHTML = '<option value="">Todas</option>' + groups.map(g => `<option>${esc(g)}</option>`).join('');
-    fG.dataset.dash = cur;
-    const fechas = d.ventas.map(v => v.fecha).sort(); if (!fechas.length) fechas.push(new Date().toISOString().slice(0,10));
-    const fin = new Date(fechas[fechas.length-1] + 'T00:00:00'); fin.setDate(fin.getDate() - 45);
-    const lim = `${fin.getFullYear()}-${String(fin.getMonth()+1).padStart(2,'0')}-${String(fin.getDate()).padStart(2,'0')}`;
-    document.getElementById('fFrom').value = fechas.find(f => f >= lim) || fechas[0];  // últimos ~45 días
-    document.getElementById('fTo').value = fechas[fechas.length-1];
-  }
-  const from = document.getElementById('fFrom').value, to = document.getElementById('fTo').value, gsel = fG.value;
-  const rows = d.ventas.filter(v => (!from || v.fecha >= from) && (!to || v.fecha <= to) && (!gsel || v.grupo === gsel));
-  const gColors = colorMap(groups);
+  const fP = document.getElementById('fPer'), fC = document.getElementById('fCargo');
+  opciones(fP, [...new Set(filas.map(f => f.nombre))].sort((a,b) => a.localeCompare(b,'es')), 'Todos');
+  opciones(fC, [...new Set(filas.map(f => f.cargo || 'Sin cargo'))].sort((a,b) => a.localeCompare(b,'es')), 'Todos');
+  const fF = document.getElementById('fFrom'), fT = document.getElementById('fTo');
+  const fechas = filas.map(f => f.fecha).sort();
+  if (fechas.length){ fF.min = fT.min = fechas[0]; fF.max = fT.max = fechas[fechas.length-1]; }
+  const from = fF.value, to = fT.value, per = fP.value, car = fC.value;
+  const rows = filas.filter(f => (!from || f.fecha >= from) && (!to || f.fecha <= to) && (!per || f.nombre === per) && (!car || (f.cargo || 'Sin cargo') === car));
 
   // KPIs
-  const total = rows.reduce((a,r) => a + r.total, 0), saldo = rows.reduce((a,r) => a + r.saldo, 0);
-  const conValor = rows.filter(r => r.total > 0).length;
+  const total = rows.reduce((a,r) => a + (r.total||0), 0);
+  const pagos = new Set(rows.map(r => r.fecha)), personas = new Set(rows.map(r => r.nombre));
+  const rf = rows.map(r => r.fecha).sort();
   document.getElementById('kTotal').textContent = copShort(total);
   document.getElementById('kTotalSub').textContent = cop(total);
-  document.getElementById('kN').textContent = rows.length;
-  document.getElementById('kNSub').textContent = (rows.length - conValor) ? `${rows.length - conValor} sin valor de venta` : 'todos con valor';
-  document.getElementById('kAvg').textContent = copShort(conValor ? total/conValor : 0);
-  document.getElementById('kSaldo').textContent = copShort(saldo);
-  document.getElementById('kSaldoSub').textContent = total ? (saldo/total*100).toFixed(1) + '% de lo vendido' : '';
+  document.getElementById('kN').textContent = pagos.size;
+  document.getElementById('kNSub').textContent = rf.length ? `del ${fmtFecha(rf[0])} al ${fmtFecha(rf[rf.length-1])}` : '';
+  document.getElementById('kPer').textContent = personas.size;
+  document.getElementById('kPerSub').textContent = rows.length + ' pagos individuales';
+  document.getElementById('kAvg').textContent = copShort(pagos.size ? total/pagos.size : 0);
+  document.getElementById('kAvgSub').textContent = 'nómina total por fecha de pago';
 
-  // por grupo
-  document.getElementById('groupBars').innerHTML = barsHTML(sumBy(rows, r => r.grupo, r => r.total), total, gColors);
-  const subWrap = document.getElementById('subWrap');
-  if (cur === 'osumueble'){
-    subWrap.style.display = '';
-    document.getElementById('subBars').innerHTML = barsHTML(sumBy(rows, r => r.sub || 'Sin ID_Local', r => r.total), total);
-  } else subWrap.style.display = 'none';
+  // por colaborador
+  const porPer = sumBy(rows, r => r.nombre, r => r.total || 0);
+  porPer.forEach(p => { const n = rows.filter(r => r.nombre === p.k).length; p.extra = `${(total ? p.v/total*100 : 0).toFixed(1)}% · ${n} pago${n>1?'s':''}`; });
+  document.getElementById('perBars').innerHTML = barsHTML(verTodos ? porPer : porPer.slice(0,12), total);
+  const more = document.getElementById('perMore'); more.hidden = porPer.length <= 12; more.textContent = verTodos ? 'Ver solo los 12 primeros' : `Ver todos (${porPer.length})`;
 
-  // tendencia ventas
-  const st = series(rows, r => [[r.grupo, r.total]], null, gran.trend);
-  const keysSorted = groups.filter(g => st.keys.includes(g));
-  stackedChart('cTrend', st.labels.map(l => fmtBucket(l, gran.trend)), keysSorted.map(k => ({k, data:st.get(k)})), gColors);
+  // conceptos
+  const cColors = Object.fromEntries(CON.map(c => [c.k, c.c]));
+  const con = CON.map(c => ({k:c.k, v:rows.reduce((a,r) => a + c.f(r), 0)})).filter(c => c.v);
+  document.getElementById('conBars').innerHTML = barsHTML(con, total, cColors);
+  const sd = rows.filter(r => sinDesglose(r)).length;
+  document.getElementById('conNote').innerHTML = sd ? `<p class="note" style="margin-top:14px">${sd} de ${rows.length} pagos solo tienen el total, sin detalle de fijo, producción o descuentos. Aparecen como "Sin desglose".</p>` : '';
 
-  // pagos
-  const allPays = [...new Set([...PAY_ORDER, ...d.ventas.flatMap(v => Object.keys(v.pagos))])]
-                  .filter(p => d.ventas.some(v => v.pagos[p]));
-  const pColors = colorMap(allPays);
-  const payRows = []; rows.forEach(r => Object.entries(r.pagos).forEach(([k,v]) => payRows.push({k,v})));
-  const payTotal = payRows.reduce((a,p) => a + p.v, 0);
-  document.getElementById('payBars').innerHTML = barsHTML(sumBy(payRows, p => p.k, p => p.v), payTotal, pColors);
-  const sinPago = rows.filter(r => r.total > 0 && !Object.keys(r.pagos).length).length;
-  document.getElementById('payNote').innerHTML = sinPago
-    ? `<p class="note" style="margin-top:14px">${sinPago} de ${rows.length} pedidos no tienen ningún medio de pago registrado (columnas Efectivo…Sistecrédito vacías). Recaudo registrado: ${cop(payTotal)} de ${cop(total)} vendidos.</p>` : '';
-  const sp = series(rows, r => Object.entries(r.pagos), null, gran.pay);
-  stackedChart('cPay', sp.labels.map(l => fmtBucket(l, gran.pay)), allPays.filter(p => sp.keys.includes(p)).map(k => ({k, data:sp.get(k)})), pColors);
+  // por cargo
+  document.getElementById('cargoBars').innerHTML = barsHTML(sumBy(rows, r => r.cargo || 'Sin cargo', r => r.total || 0), total);
 
-  // vendedores y estados
-  document.getElementById('sellerBars').innerHTML = barsHTML(sumBy(rows, r => r.vendedor, r => r.total).slice(0,8), total);
-  const states = sumBy(rows, r => r.estado, r => r.total);
-  states.forEach(s => s.extra = rows.filter(r => r.estado === s.k).length + ' pedidos');
-  document.getElementById('stateBars').innerHTML = barsHTML(states, total);
+  // tendencia
+  const labels = [...new Set(rows.map(r => bucket(r.fecha, gran)))].sort();
+  const idx = Object.fromEntries(labels.map((l,i) => [l,i]));
+  const ser = CON.map(c => { const d = labels.map(() => 0); rows.forEach(r => d[idx[bucket(r.fecha, gran)]] += c.f(r)); return {k:c.k, data:d}; }).filter(s => s.data.some(Boolean));
+  stackedChart('cTrend', labels.map(l => fmtBucket(l, gran)), ser, cColors);
+
+  // pivote colaborador x mes
+  const meses = [...new Set(rows.map(r => r.fecha.slice(0,7)))].sort();
+  const piv = {}; rows.forEach(r => { const m = r.fecha.slice(0,7); (piv[r.nombre] ??= {})[m] = (piv[r.nombre][m] || 0) + (r.total || 0); });
+  const totMes = meses.map(m => rows.filter(r => r.fecha.startsWith(m)).reduce((a,r) => a + (r.total||0), 0));
+  document.getElementById('tPivot').innerHTML = `<thead><tr><th class="stick">Colaborador</th>${meses.map(m => `<th class="num">${fmtBucket(m,'month')}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>` +
+    porPer.map(p => `<tr><td class="stick">${esc(p.k)}</td>${meses.map(m => `<td class="num">${piv[p.k][m] ? copShort(piv[p.k][m]) : ''}</td>`).join('')}<td class="num"><b>${copShort(p.v)}</b></td></tr>`).join('') +
+    `<tr class="tot"><td class="stick">Total</td>${totMes.map(v => `<td class="num">${copShort(v)}</td>`).join('')}<td class="num">${copShort(total)}</td></tr></tbody>`;
 
   // tabla
   document.getElementById('nRows').textContent = rows.length;
-  document.getElementById('tbl').innerHTML = `<thead><tr><th>Fecha</th><th>${cfg.dim}</th>${cur==='osumueble'?'<th>ID_Local</th>':''}<th>Vendedor</th><th>Producto</th><th>Estado</th><th class="num">Valor</th><th class="num">Saldo</th></tr></thead><tbody>` +
-    rows.slice().sort((a,b) => b.fecha.localeCompare(a.fecha)).map(r => `<tr><td>${r.fecha}</td><td>${esc(r.grupo)}</td>${cur==='osumueble'?`<td>${esc(r.sub||'')}</td>`:''}<td>${esc(r.vendedor)}</td><td>${esc(r.producto)}</td><td>${esc(r.estado)}</td><td class="num">${cop(r.total)}</td><td class="num">${cop(r.saldo)}</td></tr>`).join('') + '</tbody>';
+  document.getElementById('tbl').innerHTML = `<thead><tr><th>Fecha</th><th>Colaborador</th><th>Cargo</th><th class="num">Fijo</th><th class="num">Producción</th><th class="num">Otros</th><th class="num">Descuentos</th><th class="num">Total pagado</th><th>Medio</th><th>Observaciones</th></tr></thead><tbody>` +
+    rows.slice().sort((a,b) => b.fecha.localeCompare(a.fecha) || a.nombre.localeCompare(b.nombre)).slice(0, 1500).map(r => `<tr${r._nueva ? ' class="nueva"' : ''}><td>${fmtFecha(r.fecha)}</td><td>${esc(r.nombre)}</td><td>${esc(r.cargo)}</td>` +
+      ['fijo','produccion','otros','descuentos'].map(k => `<td class="num">${r[k] != null ? cop(r[k]) : ''}</td>`).join('') +
+      `<td class="num"><b>${cop(r.total||0)}</b></td><td>${esc(r.medio)}</td><td class="obs">${esc(r.obs)}</td></tr>`).join('') + '</tbody>';
 
-  // calidad de datos
-  const fuera = d.ventas.filter(v => from && v.fecha < from);
+  // cargas
+  const cg = base.cargas || [];
+  document.getElementById('nCargas').textContent = cg.length;
+  document.getElementById('tCargas').innerHTML = cg.length ? `<thead><tr><th>Fecha</th><th>Archivo</th><th class="num">Nuevas</th><th class="num">Reemplazadas</th><th class="num">Omitidas</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody>` +
+    cg.map(c => `<tr><td>${esc(c.fecha)}</td><td>${esc(c.archivo)}</td><td class="num">${c.nuevas}</td><td class="num">${c.reemplazadas}</td><td class="num">${c.omitidas}</td><td class="num">${cop(c.total)}</td><td>${esc(c.estado)}</td>` +
+      `<td>${/^Guardada/.test(c.estado) ? `<button class="btn sec mini" data-lote="${esc(c.lote)}">Deshacer</button>` : ''}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td class="hint">Aún no hay cargas.</td></tr></tbody>';
+
+  // calidad
   const q = [];
-  (d.columnasFaltantes || []).length && q.push(`<b>Columnas que no encontré en la hoja:</b> ${d.columnasFaltantes.map(esc).join(', ')}. Revisa que el encabezado esté escrito igual.`);
-  (d.avisos || []).forEach(a => q.push(esc(a)));
-  d.descartadas.forEach(x => q.push(`Fila No. ${esc(x.n)} (${esc(x.fecha)}): <b>${esc(x.motivo)}</b>${x.total ? ' — valor ' + cop(x.total) : ''}. No se cuenta.`));
-  if (fuera.length) q.push(`${fuera.length} venta(s) con fecha anterior al filtro "Desde" (posible error de digitación: ${fuera.map(f => esc(f.fecha)).join(', ')}). Amplía el rango para verlas.`);
-  document.getElementById('qualityCard').innerHTML = q.length
-    ? `<div class="note"><b>Revisión de datos</b><ul>${q.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+  if (pend && pend.ver && !pend.res.errores.length) q.push('<b>Vista previa:</b> el dashboard incluye las filas del archivo que todavía no se ha guardado (resaltadas en la tabla de pagos).');
+  const obs = rows.filter(r => /no cuadra|se usa la tabla/i.test(r.obs || ''));
+  if (obs.length) q.push(`${obs.length} pago(s) traen una nota de diferencia entre la colilla y el total (ver la columna Observaciones de la tabla de pagos).`);
+  document.getElementById('qualityCard').innerHTML = q.length ? `<div class="note"><b>Revisión de datos</b><ul>${q.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
 }
 
-document.querySelectorAll('.nav[data-dash]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('on', x === b));
-  cur = b.dataset.dash; render();
-});
-if (DASH[location.hash.slice(1)]) {   // index.html#osumueble abre ese dashboard
-  cur = location.hash.slice(1);
-  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('on', x.dataset.dash === cur));
+// ---------- Carga de archivos ----------
+function cargarLibreria(){
+  const cargar = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+  if (window.XLSX) return Promise.resolve();
+  return cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').catch(() => cargar('vendor/xlsx.full.min.js')).catch(() => cargar('xlsx.full.min.js'));
 }
-['fFrom','fTo','fGroup'].forEach(id => document.getElementById(id).onchange = render);
-[['trendGran','trend'],['payGran','pay']].forEach(([id,k]) =>
-  document.getElementById(id).querySelectorAll('button').forEach(b => b.onclick = () => {
-    gran[k] = b.dataset.g; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render();
-  }));
+function pintarPrev(msg){
+  const box = document.getElementById('prev');
+  if (!pend){ box.innerHTML = msg || ''; return; }
+  const r = pend.res, ya = new Set(base.filas.map(Nomina.clave));
+  const rep = r.filas.filter(f => ya.has(Nomina.clave(f))).length;
+  const tot = r.filas.reduce((a,f) => a + f.total, 0);
+  const fs = r.filas.map(f => f.fecha).sort();
+  const ok = !r.errores.length && r.filas.length;
+  box.innerHTML = `<div class="prevbox ${ok ? '' : 'mal'}">
+    <p class="res"><b>${esc(pend.archivo)}</b> › pestaña "${esc(pend.hoja)}": <b>${r.filas.length}</b> pagos por <b>${cop(tot)}</b>${fs.length ? `, del ${fmtFecha(fs[0])} al ${fmtFecha(fs[fs.length-1])}` : ''}.
+    ${r.errores.length ? `<span class="bad">${r.errores.length} fila(s) con errores: corrígelas en el archivo y vuelve a subirlo.</span>` : '<span class="ok">Sin errores.</span>'}
+    ${rep ? `<br><b>${rep}</b> pago(s) ya están en la base (misma fecha, colaborador y valor).` : ''}</p>
+    ${r.errores.length ? `<div class="scroll short"><table><thead><tr><th>Fila</th><th>Qué corregir</th></tr></thead><tbody>${r.errores.slice(0,200).map(e => `<tr><td>${e.fila || ''}</td><td>${esc(e.msg)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${r.avisos.length ? `<details><summary>${r.avisos.length} aviso(s)</summary><ul class="avisos">${r.avisos.slice(0,200).map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>` : ''}
+    <div class="tools" style="margin-top:8px">
+      ${ok ? `<label class="chk"><input type="checkbox" id="pVer" ${pend.ver ? 'checked' : ''}> Ver en el dashboard antes de guardar</label>` : ''}
+      ${ok && rep ? `<label class="chk"><input type="checkbox" id="pRep" ${pend.reemplazar ? 'checked' : ''}> Reemplazar los ${rep} que ya existen (si no, se saltan)</label>` : ''}
+    </div>
+    <div class="tools">
+      ${ok ? `<button class="btn" id="pSave" ${estado !== 'ok' ? 'disabled title="Sin conexión con el Apps Script"' : ''}>Guardar ${rep && !pend.reemplazar ? r.filas.length - rep : r.filas.length} pago(s) en la base</button>` : ''}
+      <button class="btn sec" id="pCancel">Cancelar</button>
+    </div>
+    ${msg || ''}</div>`;
+  document.getElementById('pVer')?.addEventListener('change', e => { pend.ver = e.target.checked; render(); });
+  document.getElementById('pRep')?.addEventListener('change', e => { pend.reemplazar = e.target.checked; pintarPrev(); render(); });
+  document.getElementById('pCancel').onclick = () => { pend = null; pintarPrev(); render(); };
+  const sv = document.getElementById('pSave'); if (sv) sv.onclick = guardar;
+}
+document.getElementById('upFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  pend = null; pintarPrev(`<p class="res">Leyendo ${esc(f.name)}…</p>`);
+  try {
+    await cargarLibreria();
+    const wb = XLSX.read(await f.arrayBuffer(), {cellDates:false});
+    const hoja = wb.SheetNames.find(n => n.trim().toLowerCase() === 'nomina') || wb.SheetNames.find(n => /n[oó]mina/i.test(n) && !/instruc/i.test(n)) || wb.SheetNames[0];
+    const tabla = XLSX.utils.sheet_to_json(wb.Sheets[hoja], {header:1, raw:true, defval:null});
+    const res = Nomina.leer(tabla);
+    pend = {archivo:f.name, hoja, res, ver:!res.errores.length, reemplazar:false};
+    pintarPrev(); render();
+  } catch (err) { pintarPrev(`<p class="res bad">No pude leer ${esc(f.name)}: ${esc(err.message)}</p>`); }
+};
+async function post(body){
+  const r = await fetch(API, {method:'POST', body:JSON.stringify(body)});   // text/plain: sin preflight CORS
+  return r.json();
+}
+async function guardar(){
+  const b = document.getElementById('pSave'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    const j = await post({accion:'cargar', archivo:pend.archivo, reemplazar:pend.reemplazar, filas:pend.res.filas.map(({_nueva, ...f}) => f)});
+    if (j.error){
+      pintarPrev(`<p class="res bad">No se guardó: ${esc(j.error)}</p>` + (j.errores ? `<ul class="avisos">${j.errores.slice(0,50).map(e => `<li>Fila ${e.fila}: ${esc(e.msg)}</li>`).join('')}</ul>` : ''));
+      return;
+    }
+    pend = null;
+    await cargarBase(); render();
+    pintarPrev(`<div class="prevbox"><p class="res ok">Listo: ${j.nuevas} pago(s) guardados por ${cop(j.total)}${j.reemplazadas ? `, ${j.reemplazadas} reemplazados` : ''}${j.omitidas ? `, ${j.omitidas} omitidos porque ya estaban` : ''}. Lote ${esc(j.lote)}.</p></div>`);
+  } catch (e) { pintarPrev(`<p class="res bad">No pude guardar: ${esc(e.message)}</p>`); }
+}
+document.getElementById('tCargas').onclick = async e => {
+  const lote = e.target.dataset?.lote; if (!lote) return;
+  if (!confirm('¿Deshacer esta carga? Se borran de la base todas las filas que se guardaron con ella.')) return;
+  e.target.disabled = true; e.target.textContent = 'Deshaciendo…';
+  try { const j = await post({accion:'deshacer', lote}); if (j.error) alert(j.error); } catch (err) { alert('No pude deshacer: ' + err.message); }
+  await cargarBase(); render();
+};
+
+// ---------- Exportar consolidado ----------
+document.getElementById('xlsOut').onclick = async () => {
+  await cargarLibreria();
+  const from = document.getElementById('fFrom').value, to = document.getElementById('fTo').value, per = document.getElementById('fPer').value, car = document.getElementById('fCargo').value;
+  const rows = todas().filter(f => (!from || f.fecha >= from) && (!to || f.fecha <= to) && (!per || f.nombre === per) && (!car || (f.cargo || 'Sin cargo') === car))
+    .sort((a,b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre));
+  const wb = XLSX.utils.book_new();
+  const det = rows.map(r => ({Fecha_pago:fmtFecha(r.fecha), Nombre:r.nombre, Cedula:r.cedula, Cargo:r.cargo, Tipo_contrato:r.contrato, Empresa:r.empresa,
+    Fijo:r.fijo, Produccion:r.produccion, Otros_pagos:r.otros, Descuentos:r.descuentos, Total_pagado:r.total, Medio_pago:r.medio, Cuenta:r.cuenta, Observaciones:r.obs}));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(det), 'Nomina');
+  const meses = [...new Set(rows.map(r => r.fecha.slice(0,7)))].sort();
+  const personas = [...new Set(rows.map(r => r.nombre))].sort((a,b) => a.localeCompare(b,'es'));
+  const piv = personas.map(p => { const o = {Colaborador:p}; let t = 0;
+    meses.forEach(m => { const v = rows.filter(r => r.nombre === p && r.fecha.startsWith(m)).reduce((a,r) => a + (r.total||0), 0); o[fmtBucket(m,'month')] = v || null; t += v; });
+    o.Total = t; return o; });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(piv), 'Por colaborador y mes');
+  const sem = [...new Set(rows.map(r => r.fecha))].sort().map(f => { const rs = rows.filter(r => r.fecha === f);
+    return {Fecha_pago:fmtFecha(f), Colaboradores:rs.length, Fijo:rs.reduce((a,r)=>a+(r.fijo||0),0), Produccion:rs.reduce((a,r)=>a+(r.produccion||0),0),
+      Otros_pagos:rs.reduce((a,r)=>a+(r.otros||0),0), Descuentos:rs.reduce((a,r)=>a+(r.descuentos||0),0), Sin_desglose:rs.reduce((a,r)=>a+sinDesglose(r),0), Total_pagado:rs.reduce((a,r)=>a+(r.total||0),0)}; });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sem), 'Por fecha de pago');
+  XLSX.writeFile(wb, 'Consolidado_nomina_Osu.xlsx');
+};
+
+// ---------- Eventos ----------
+['fFrom','fTo','fPer','fCargo'].forEach(id => document.getElementById(id).onchange = render);
+document.getElementById('fReset').onclick = () => { ['fFrom','fTo','fPer','fCargo'].forEach(id => document.getElementById(id).value = ''); render(); };
+document.getElementById('perMore').onclick = () => { verTodos = !verTodos; render(); };
+document.getElementById('gran').querySelectorAll('button').forEach(b => b.onclick = () => {
+  gran = b.dataset.g; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render();
+});
 document.querySelectorAll('.seg[data-chart] button').forEach(b => b.onclick = () => {
   const id = b.parentNode.dataset.chart; vista[id][b.dataset.v] = !vista[id][b.dataset.v];
   pintarBotones(id); if (charts[id]) { recalcular(charts[id]); charts[id].update(); }
 });
-// ---------- Evaluador ----------
-const evalCard = document.getElementById('evalCard');
-const verEval = () => { evalCard.hidden = location.hash !== '#evaluar'; };
-verEval(); addEventListener('hashchange', verEval);
-const evalMsgs = {};
-function evalReport(){
-  document.getElementById('evalOut').innerHTML = Object.entries(evalMsgs).map(([k, m]) => `<p class="res">${m}</p>`).join('');
-  document.getElementById('evalReset').hidden = !Object.keys(subido).length;
-}
-function aceptar(key, j, origen){
-  j.fuente = 'Evaluando: ' + origen;
-  j.actualizado = j.actualizado || new Date().toLocaleString('es-CO');
-  subido[key] = j;
-  document.getElementById('fGroup').dataset.dash = '';
-  const falt = j.columnasFaltantes || [];
-  const total = j.ventas.reduce((a, v) => a + v.total, 0);
-  evalMsgs[key] = `<b>${DASH[key].name}</b> (${esc(origen)}): ${j.ventas.length} ventas por ${cop(total)}, ${j.descartadas.length} filas descartadas · ` +
-    (falt.length ? `<span class="bad">faltan ${falt.length} columnas</span>` : '<span class="ok">columnas completas</span>') +
-    ((j.avisos || []).length ? ` · ${j.avisos.length} aviso(s), ver "Revisión de datos" abajo` : '');
-}
-function cargarLibreria(){
-  const cargar = src => new Promise((ok, mal) => {
-    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal;
-    document.head.appendChild(s);
-  });
-  if (window.XLSX) return Promise.resolve();
-  return cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')
-    .catch(() => cargar('vendor/xlsx.full.min.js'))
-    .catch(() => cargar('xlsx.full.min.js'));
-}
-['osuhome','osumueble'].forEach(key => {
-  const inp = document.getElementById(key === 'osuhome' ? 'upOsuhome' : 'upOsumueble');
-  inp.onchange = async () => {
-    const f = inp.files[0]; if (!f) return;
-    evalMsgs[key] = `Leyendo ${esc(f.name)}…`; evalReport();
-    try {
-      await cargarLibreria();
-      const wb = XLSX.read(await f.arrayBuffer(), {cellDates:true});
-      const nombre = wb.SheetNames.find(n => n.trim().toLowerCase() === ('ventas ' + key)) ||
-                     wb.SheetNames.find(n => /ventas/i.test(n)) || wb.SheetNames[0];
-      const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombre], {header:1, raw:true, defval:null});
-      const j = Procesar.procesar(filas);
-      j.dimension = DASH[key].dim;
-      aceptar(key, j, `${f.name} › pestaña "${nombre}"`);
-    } catch (e) { evalMsgs[key] = `<span class="bad">No pude leer ${esc(f.name)}: ${esc(e.message)}</span>`; }
-    evalReport();
-    document.querySelector(`.nav[data-dash=${key}]`).click();
-  };
-});
-document.getElementById('jsonBtn').onclick = () => {
-  let j;
-  try { j = JSON.parse(document.getElementById('jsonIn').value); }
-  catch (e) { evalMsgs.json = '<span class="bad">Eso no es un JSON válido. Copia todo el texto que muestra la URL /exec.</span>'; return evalReport(); }
-  delete evalMsgs.json;
-  if (j.error) { evalMsgs.json = `<span class="bad">El Apps Script respondió con un error: ${esc(j.error)}</span>`; return evalReport(); }
-  if (j.ventas) aceptar(cur, j, 'respuesta pegada del Apps Script');
-  else ['osuhome','osumueble'].forEach(k => j[k] && j[k].ventas && aceptar(k, j[k], 'respuesta pegada del Apps Script'));
-  if (!Object.keys(evalMsgs).length) evalMsgs.json = '<span class="bad">El JSON no tiene ventas.</span>';
-  evalReport(); render();
-};
-document.getElementById('evalReset').onclick = () => {
-  Object.keys(subido).forEach(k => delete subido[k]);
-  Object.keys(evalMsgs).forEach(k => delete evalMsgs[k]);
-  document.getElementById('fGroup').dataset.dash = '';
-  evalReport(); render();
-};
 
 render();
-setInterval(() => { if (!live[cur]) { data = {}; render(); } }, MIN * 60 * 1000);
+cargarBase().then(render);
+setInterval(() => { if (!document.hidden) cargarBase().then(render); }, MIN * 60 * 1000);
 </script>
 </body>
 </html>
