@@ -9,7 +9,11 @@ Dashboard de **nómina**, publicado con GitHub Pages (`index.html`). Se alimenta
 | `nomina.js` | Lógica de nómina (igual a `apps-script/NominaLogica.gs`) |
 | `plantilla_nomina.xlsx` | Plantilla que descarga el usuario |
 | `vendor/` | Chart.js y SheetJS |
-| `apps-script/` | Copia del código que va en Google Apps Script (el mismo proyecto de los dashboards de ventas) |
+| `apps-script/` | Código del Apps Script de nómina |
 
-## Apps Script
-Pega los archivos de `apps-script/` en el proyecto de Apps Script, ejecuta `probarNomina` una vez y publica una **nueva versión** de la implementación (la URL no cambia).
+## Apps Script (proyecto propio de nómina, separado del de ventas)
+1. En https://script.google.com crea un **Proyecto nuevo** (con la cuenta que puede editar el Sheet POP 2026).
+2. Pega `apps-script/Code.gs`, crea `NominaLogica.gs` con `apps-script/NominaLogica.gs`, y en Configuración activa "Mostrar appsscript.json" y pega `apps-script/appsscript.json`.
+3. Ejecuta `probarNomina` una vez y acepta los permisos (crea las pestañas `Nomina_BD` y `Nomina_Cargas`).
+4. Implementar › Nueva implementación › Aplicación web · Ejecutar como: Yo · Acceso: Cualquier persona.
+5. Copia la URL `/exec` en `APPS_SCRIPT_URL` de `config.js`.
