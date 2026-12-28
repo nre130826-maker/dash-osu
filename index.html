@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard de ventas · Osuhome y Osumueble</title>
+<meta name="claude:search" content="Dashboard de ventas de dos negocios de muebles y colchones: ventas por línea productiva y por local, tendencias diarias, semanales y mensuales, métodos de pago, vendedores y estado de pedidos. Incluye un evaluador para subir el Excel o pegar la respuesta del Apps Script y ver cómo queda antes de publicar. Panel lateral azul oscuro con tarjetas blancas y gráficas de barras apiladas.">
+<style>
+  :root{
+    --navy:#1c2f4a; --navy-2:#24395a; --bg:#eef1f5; --card:#ffffff;
+    --text:#1b2430; --text-2:#5f6b7a; --line:#e3e7ee; --accent:#f2a600;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600;
+    --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:var(--navy);color:#dfe6f0;padding:28px 18px;display:flex;flex-direction:column;gap:6px}
+  .brand{text-align:center;margin-bottom:22px}
+  .logo{width:64px;height:64px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;margin:0 auto 10px;font-weight:800;font-size:22px}
+  .brand b{display:block;font-size:15px;letter-spacing:.06em}
+  .brand small{color:#9fb0c6;font-size:12px}
+  .nav{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:8px;font-size:14px;color:#c9d4e3}
+  .nav:hover{background:var(--navy-2)}
+  .nav.on{background:#fff;color:var(--navy);font-weight:600}
+  .nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .upd{margin-top:auto;font-size:11.5px;color:#9fb0c6;line-height:1.5}
+  main{padding:24px 28px 40px;min-width:0}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+  h1{font-size:20px;margin:0;font-weight:650}
+  h1 span{color:var(--text-2);font-weight:400;font-size:14px;margin-left:6px}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--text-2)}
+  .filters input,.filters select{font:inherit;color:var(--text);border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 8px}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+  .kpi{background:var(--card);border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06)}
+  .kpi .lab{font-size:12.5px;color:var(--text-2);display:flex;justify-content:space-between}
+  .kpi .val{font-size:26px;font-weight:650;margin-top:6px;font-variant-numeric:tabular-nums}
+  .kpi .sub{font-size:12px;color:var(--text-2);margin-top:2px}
+  .kpi:first-child{background:var(--navy);color:#fff}
+  .kpi:first-child .lab,.kpi:first-child .sub{color:#b9c6d8}
+  .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+  .card{background:var(--card);border-radius:10px;padding:16px 18px;box-shadow:0 1px 2px rgba(20,30,50,.06);min-width:0}
+  .card h2{font-size:14.5px;margin:0 0 2px;font-weight:620}
+  .card p.hint{margin:0 0 10px;font-size:12px;color:var(--text-2)}
+  .c5{grid-column:span 5}.c7{grid-column:span 7}.c12{grid-column:span 12}.c6{grid-column:span 6}
+  .chart{position:relative;height:280px}
+  .chart.tall{height:320px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:8px}
+  .seg button{all:unset;cursor:pointer;padding:4px 10px;font-size:12px;color:var(--text-2)}
+  .seg button.on{background:var(--navy);color:#fff}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  .tools .seg{margin-bottom:0}
+  .seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+  .bars{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  .bar-row{display:grid;white-space:nowrap;grid-template-columns:minmax(110px,170px) 1fr 110px;align-items:center;gap:10px;font-size:13px}
+  .bar-track{height:14px;background:#f2f4f8;border-radius:4px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:0 4px 4px 0}
+  .bar-row>div:first-child{overflow:hidden;text-overflow:ellipsis}
+  .bar-row .v{text-align:right;font-variant-numeric:tabular-nums}
+  .bar-row .v small{display:block;color:var(--text-2);font-size:11.5px}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--text-2);font-weight:600;position:sticky;top:0;background:#fff}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .scroll{max-height:320px;overflow:auto}
+  .note{font-size:12.5px;color:#7a4b00;background:#fff6e0;border:1px solid #f6dc9c;border-radius:8px;padding:10px 12px;line-height:1.5}
+  .note ul{margin:4px 0 0;padding-left:18px}
+  details summary{cursor:pointer;font-size:13px;font-weight:600}
+  .eval{margin-bottom:14px;border:1px dashed #9fb0c6}
+  .evalgrid{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:12px;margin:10px 0}
+  .drop{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;background:#f6f8fb;border-radius:8px;padding:12px}
+  .drop input{font:inherit;font-weight:400;font-size:12.5px}
+  .eval textarea{width:100%;height:74px;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+  .btn{all:unset;cursor:pointer;background:var(--navy);color:#fff;font-size:13px;padding:8px 14px;border-radius:7px;margin-top:6px}
+  .btn.sec{background:#fff;color:var(--navy);border:1px solid var(--line)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .res{font-size:13px;line-height:1.6;margin:6px 0}
+  .ok{color:#006b12;font-weight:600}.bad{color:#b3261e;font-weight:600}
+  .src{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:99px;background:var(--navy-2);color:#fff;font-size:11px}
+  @media (max-width:980px){
+    .evalgrid{grid-template-columns:1fr}
+    .app{grid-template-columns:1fr}
+    aside{flex-direction:row;flex-wrap:wrap;padding:12px}
+    .brand,.upd{display:none}
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .c5,.c7,.c6{grid-column:span 12}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo">OSU</div><b>DASHBOARDS</b><small>Osuhome · Osumueble</small></div>
+    <button class="nav on" data-dash="osuhome">Osuhome</button>
+    <button class="nav" data-dash="osumueble">Osumueble</button>
+    <a class="nav" href="nomina.html">Nómina</a>
+    <div class="upd"><div id="upd"></div><a href="#evaluar" style="color:#9fb0c6;display:inline-block;margin-top:10px">Evaluar un archivo</a></div>
+  </aside>
+  <main>
+    <header>
+      <h1 id="title">Osuhome <span>Ventas por línea productiva</span></h1>
+      <div class="filters">
+        <label>Desde <input type="date" id="fFrom"></label>
+        <label>Hasta <input type="date" id="fTo"></label>
+        <label id="fGroupLab">Línea <select id="fGroup"></select></label>
+      </div>
+    </header>
+
+    <section class="card eval" id="evalCard" hidden>
+      <h2>Evaluar mis documentos</h2>
+      <p class="hint">Sube el archivo (en Google Sheets: Archivo › Descargar › .xlsx) o pega lo que devuelve tu Apps Script. Se procesa aquí mismo, con la misma lógica del Apps Script, y no se sube a ningún lado.</p>
+      <div class="evalgrid">
+        <label class="drop">Archivo Osuhome<input type="file" id="upOsuhome" accept=".xlsx,.xls,.ods,.csv"></label>
+        <label class="drop">Archivo Osumueble<input type="file" id="upOsumueble" accept=".xlsx,.xls,.ods,.csv"></label>
+        <div><textarea id="jsonIn" placeholder="Pega aquí la respuesta de tu URL .../exec"></textarea>
+          <button class="btn" id="jsonBtn">Evaluar respuesta del Apps Script</button></div>
+      </div>
+      <div id="evalOut"></div>
+      <button class="btn sec" id="evalReset" hidden>Volver a los datos de muestra</button>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="lab">Ventas totales</div><div class="val" id="kTotal">–</div><div class="sub" id="kTotalSub"></div></div>
+      <div class="kpi"><div class="lab">Pedidos</div><div class="val" id="kN">–</div><div class="sub" id="kNSub"></div></div>
+      <div class="kpi"><div class="lab">Ticket promedio</div><div class="val" id="kAvg">–</div><div class="sub">valor venta / pedido</div></div>
+      <div class="kpi"><div class="lab">Saldo por cobrar</div><div class="val" id="kSaldo">–</div><div class="sub" id="kSaldoSub"></div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card c5">
+        <h2 id="hGroup">Ventas totales por línea productiva</h2>
+        <p class="hint">Suma de Valor_venta_total · % del total</p>
+        <div class="bars" id="groupBars"></div>
+        <div id="subWrap" style="margin-top:18px;display:none">
+          <h2 style="font-size:13.5px">Detalle por punto de venta (ID_Local)</h2>
+          <div class="bars" id="subBars"></div>
+        </div>
+      </div>
+      <div class="card c7">
+        <h2>Tendencia de ventas</h2>
+        <p class="hint" id="trendHint">Ventas por día, apiladas por línea</p>
+        <div class="tools"><div class="seg" id="trendGran"><button data-g="day" class="on">Día</button><button data-g="week">Semana</button><button data-g="month">Mes</button></div>
+        <div class="seg" data-chart="cTrend" aria-label="Qué mostrar"><button data-v="bars" aria-pressed="true">Barras</button><button data-v="points" aria-pressed="true">Puntos</button><button data-v="trend" aria-pressed="true">Tendencia</button></div></div>
+        <div class="chart tall"><canvas id="cTrend"></canvas></div>
+      </div>
+
+      <div class="card c5">
+        <h2>Métodos de pago</h2>
+        <p class="hint">Dinero recibido por medio de pago</p>
+        <div class="bars" id="payBars"></div>
+        <div id="payNote"></div>
+      </div>
+      <div class="card c7">
+        <h2>Tendencia de métodos de pago</h2>
+        <p class="hint">Recaudo por medio de pago en el tiempo</p>
+        <div class="tools"><div class="seg" id="payGran"><button data-g="day" class="on">Día</button><button data-g="week">Semana</button><button data-g="month">Mes</button></div>
+        <div class="seg" data-chart="cPay" aria-label="Qué mostrar"><button data-v="bars" aria-pressed="true">Barras</button><button data-v="points" aria-pressed="true">Puntos</button><button data-v="trend" aria-pressed="true">Tendencia</button></div></div>
+        <div class="chart"><canvas id="cPay"></canvas></div>
+      </div>
+
+      <div class="card c6">
+        <h2>Ventas por vendedor</h2>
+        <p class="hint">Top vendedores en el periodo</p>
+        <div class="bars" id="sellerBars"></div>
+      </div>
+      <div class="card c6">
+        <h2>Estado de los pedidos</h2>
+        <p class="hint">Número de pedidos y valor por estado</p>
+        <div class="bars" id="stateBars"></div>
+      </div>
+
+      <div class="card c12">
+        <details>
+          <summary>Ver tabla de ventas (<span id="nRows">0</span> filas)</summary>
+          <div class="scroll" style="margin-top:10px"><table id="tbl"></table></div>
+        </details>
+      </div>
+      <div class="card c12" id="qualityCard"></div>
+    </section>
+  </main>
+</div>
+
+<script src="config.js"></script>
+<script src="procesar.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script>window.Chart || document.write('<script src="chart.umd.js"><\/script>');</script>
+<script>
+const COLORS = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8']
+  .map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const DASH = {
+  osuhome:  {name:'Osuhome',  sub:'Ventas por línea productiva', dim:'Línea', file:'data/osuhome.json',
+             order:['Colchonera','Salas','Basecamas','Espumera']},
+  osumueble:{name:'Osumueble',sub:'Ventas por local',            dim:'Local', file:'data/osumueble.json',
+             order:['Mosquera','Fontibon','Digital','Ferias']},
+};
+const PAY_ORDER = ['Efectivo','QR Banco','ADDI','Sistecrédito','Bold','Nequi','Daviplata','Redeban','VANTI','Prami'];
+const cop = n => '$ ' + Math.round(n).toLocaleString('es-CO');
+const copShort = n => n >= 1e6 ? '$ ' + (n/1e6).toLocaleString('es-CO',{maximumFractionDigits:1}) + ' M'
+                    : n >= 1e3 ? '$ ' + Math.round(n/1e3) + ' mil' : '$ ' + Math.round(n);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let cur = 'osuhome', data = {}, charts = {}, gran = {trend:'day', pay:'day'};
+const subido = {};   // datos cargados en el evaluador (archivo o JSON pegado)
+const API = (window.CONFIG && window.CONFIG.APPS_SCRIPT_URL || '').trim();
+
+// ---------- Fuentes de datos ----------
+// 1) Dentro de Claude: lee los Google Sheets en vivo con el conector del usuario.
+// 2) En GitHub Pages: lee la URL del Apps Script.
+// 3) Sin ninguna: datos de muestra (si existen).
+const SHEETS = (window.CONFIG && window.CONFIG.SHEETS) || {};
+const MIN = (window.CONFIG && window.CONFIG.RECARGAR_MINUTOS) || 1;
+const live = {}, esperando = {};
+let mcpListo = null, mcpEstado = '';
+
+function celdas(payload){
+  let p = payload;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return null; } }
+  const sheets = p && ((p.content && p.content.sheets) || p.sheets);
+  const rows = sheets && sheets[0] && sheets[0].data && sheets[0].data[0] && sheets[0].data[0].rowData;
+  if (!rows) return null;
+  return rows.map(r => (r.values || []).map(c => {
+    const v = c && c.effectiveValue; if (!v) return null;
+    return v.numberValue ?? v.stringValue ?? v.boolValue ?? null;
+  }));
+}
+function payloadDe(result){
+  if (!result) return null;
+  if (result.payload != null) return result.payload;
+  const t = (result.content || []).find(b => b.type === 'text');
+  return t ? t.text : null;
+}
+function conectarMcp(){
+  if (mcpListo) return mcpListo;
+  mcpListo = (window.claude && window.claude.use) ? window.claude.use('mcp').catch(() => null) : Promise.resolve(null);
+  return mcpListo;
+}
+function vigilar(key){
+  if (esperando[key]) return esperando[key];
+  esperando[key] = new Promise(async listo => {
+    const sh = SHEETS[key];
+    const mcp = sh ? await conectarMcp() : null;
+    if (!mcp) { mcpEstado = ''; return listo(null); }
+    let primero = true;
+    const fin = v => { if (primero) { primero = false; listo(v); } };
+    try {
+      mcp.watchTool('Google Sheets', 'get_spreadsheet', {
+        spreadsheetId: sh.id, ranges: [`'${sh.hoja}'!A:AU`], includeGridData: true,
+        fields: ['sheets.data.rowData.values.effectiveValue']
+      }, ev => {
+        if (ev.type === 'data') {
+          const filas = celdas(payloadDe(ev.result));
+          if (!filas) { mcpEstado = 'La respuesta de Google Sheets no trae filas.'; return fin(null); }
+          const j = Procesar.procesar(filas);
+          j.dimension = DASH[key].dim;
+          const t = ev.cache && ev.cache.storedAt ? new Date(ev.cache.storedAt) : new Date();
+          j.actualizado = t.toLocaleString('es-CO', {dateStyle:'short', timeStyle:'short'});
+          j.fuente = 'Google Sheets en vivo';
+          live[key] = j; mcpEstado = '';
+          if (primero) fin(j); else if (cur === key && !subido[key]) render();
+        } else if (ev.type === 'error') {
+          const e = ev.error || {};
+          mcpEstado = 'No pude leer Google Sheets' + (e.code ? ` (${e.code})` : '') + (e.message ? ': ' + e.message : '');
+          fin(null); if (cur === key) render();
+        }
+      }, { refetchInterval: MIN * 60 * 1000 });
+    } catch (e) { mcpEstado = 'No pude leer Google Sheets: ' + e.message; fin(null); }
+  });
+  return esperando[key];
+}
+
+async function load(key){
+  if (subido[key]) return subido[key];
+  if (live[key]) return live[key];
+  if (data[key]) return data[key];
+  const v = await vigilar(key);
+  if (v) return v;
+  if (API){
+    try {
+      const r = await fetch(API + (API.includes('?') ? '&' : '?') + 'negocio=' + key);
+      const j = await r.json();
+      if (!j.error){ j.fuente = 'Google Sheets en vivo'; return data[key] = j; }
+      console.warn('Apps Script:', j.error);
+    } catch (e) { console.warn('No se pudo leer el Apps Script', e); }
+  }
+  try {
+    const r = await fetch(DASH[key].file + '?t=' + Date.now());
+    const j = await r.json(); j.fuente = 'Datos de muestra, sin conexión';
+    return data[key] = j;
+  } catch (e) {
+    return data[key] = {ventas:[], descartadas:[], avisos:['No hay conexión con los datos.'], actualizado:'—', fuente:'Sin conexión'};
+  }
+}
+// color fijo por entidad: no cambia al filtrar
+function colorMap(keys){ const m = {}; keys.forEach((k,i) => m[k] = COLORS[i % COLORS.length]); return m; }
+
+function bucket(iso, g){
+  const d = new Date(iso + 'T00:00:00');
+  if (g === 'month') return iso.slice(0,7);
+  if (g === 'week'){ const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); return d.toISOString().slice(0,10); }
+  return iso;
+}
+function fmtBucket(k, g){
+  const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  if (g === 'month'){ const [y,m] = k.split('-'); return M[+m-1] + ' ' + y; }
+  const [y,m,d] = k.split('-'); return (g==='week'?'sem ':'') + (+d) + ' ' + M[+m-1];
+}
+
+function barsHTML(rows, total, colors){
+  const max = Math.max(...rows.map(r => r.v), 1);
+  return rows.map(r => `
+    <div class="bar-row" title="${esc(r.k)}: ${cop(r.v)}">
+      <div><span class="sw" style="background:${colors?.[r.k] || 'var(--navy)'}"></span>${esc(r.k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(r.v/max*100).toFixed(1)}%;background:${colors?.[r.k] || 'var(--navy)'}"></div></div>
+      <div class="v">${copShort(r.v)}<small>${r.extra ?? (total ? (r.v/total*100).toFixed(1)+'%' : '')}</small></div>
+    </div>`).join('') || '<p class="hint">Sin datos en el periodo.</p>';
+}
+function sumBy(rows, keyFn, valFn){
+  const m = new Map(); rows.forEach(r => { const k = keyFn(r); m.set(k, (m.get(k)||0) + valFn(r)); });
+  return [...m].map(([k,v]) => ({k,v})).sort((a,b) => b.v - a.v);
+}
+
+// ---------- Tendencia (regresión lineal por mínimos cuadrados) ----------
+function linreg(ys){
+  const n = ys.length; if (n < 2) return null;
+  let sx = 0, sy = 0, sxy = 0, sxx = 0;
+  ys.forEach((y, x) => { sx += x; sy += y; sxy += x*y; sxx += x*x; });
+  const d = n*sxx - sx*sx; if (!d) return null;
+  const m = (n*sxy - sx*sy) / d, b = (sy - m*sx) / n;
+  return {m, fit: ys.map((_, x) => b + m*x), mean: sy / n};
+}
+function tendencia(ys){
+  const r = ys.length >= 3 ? linreg(ys) : null;
+  if (!r || !r.mean) return null;
+  return {fit: r.fit};
+}
+const vista = {cTrend:{bars:true, points:true, trend:true}, cPay:{bars:true, points:true, trend:true}};
+const excluidas = {cTrend:new Set(), cPay:new Set()};   // series apagadas desde la leyenda
+const NAVY = '#1c2f4a', GRIS = '#8a94a3';
+
+function recalcular(ch){
+  const id = ch.canvas.id, v = vista[id], ds = ch.data.datasets;
+  const barras = ds.filter(d => d._tipo === 'bar');
+  const tot = ch.data.labels.map((_, i) => barras.reduce((a, d) => a + (excluidas[id].has(d.label) ? 0 : d.data[i]), 0));
+  barras.forEach(d => d.hidden = !v.bars || excluidas[id].has(d.label));
+  const dTot = ds.find(d => d._tipo === 'total'), dTen = ds.find(d => d._tipo === 'trend');
+  dTot.data = tot; dTot.hidden = !v.points;
+  const t = tendencia(tot);
+  dTen.data = t ? t.fit : tot.map(() => null); dTen.hidden = !v.trend || !t;
+}
+
+function stackedChart(id, labels, series, colors){
+  charts[id]?.destroy();
+  const barras = series.map(s => ({_tipo:'bar', type:'bar', stack:'barras', order:3, label:s.k, data:s.data, backgroundColor:colors[s.k],
+           borderColor:'#fff', borderWidth:{top:2}, borderRadius:{topLeft:4, topRight:4}, borderSkipped:'bottom', maxBarThickness:34}));
+  const total = {_tipo:'total', type:'line', stack:'total', order:1, label:'Total del periodo', data:[], borderColor:NAVY, backgroundColor:'#fff',
+           borderWidth:1.5, pointRadius:5, pointHoverRadius:7, pointBorderWidth:2, pointBorderColor:NAVY, pointBackgroundColor:'#fff', tension:0, spanGaps:true};
+  const trend = {_tipo:'trend', type:'line', stack:'trend', order:0, label:'Línea de tendencia', data:[], borderColor:GRIS, borderWidth:2,
+           borderDash:[6,4], pointRadius:0, pointHoverRadius:0, fill:false};
+  charts[id] = new Chart(document.getElementById(id), {
+    data:{labels, datasets:[...barras, total, trend]},
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{position:'bottom',
+          labels:{boxWidth:10, boxHeight:10, usePointStyle:true, font:{size:12},
+            generateLabels:ch => ch.data.datasets.map((d, i) => ({
+              text:d.label, datasetIndex:i, fontColor:'#1b2430',
+              hidden:d._tipo === 'bar' ? excluidas[id].has(d.label) : !vista[id][d._tipo === 'total' ? 'points' : 'trend'],
+              fillStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? '#fff' : GRIS,
+              strokeStyle:d._tipo === 'bar' ? d.backgroundColor : d._tipo === 'total' ? NAVY : GRIS,
+              lineWidth:2, pointStyle:d._tipo === 'bar' ? 'rectRounded' : d._tipo === 'total' ? 'circle' : 'line'}))},
+          onClick:(e, item, legend) => {
+            const ch = legend.chart, d = ch.data.datasets[item.datasetIndex];
+            if (d._tipo === 'bar') { excluidas[id].has(d.label) ? excluidas[id].delete(d.label) : excluidas[id].add(d.label); }
+            else { const k = d._tipo === 'total' ? 'points' : 'trend'; vista[id][k] = !vista[id][k]; pintarBotones(id); }
+            recalcular(ch); ch.update();
+          }},
+        tooltip:{filter:i => i.raw != null && (i.dataset._tipo !== 'bar' || i.raw), callbacks:{
+          label:c => c.dataset._tipo === 'trend' ? ` Tendencia: ${cop(c.raw)}` : ` ${c.dataset.label}: ${cop(c.raw)}`}}
+      },
+      scales:{
+        x:{stacked:true, grid:{display:false}, ticks:{font:{size:11}, color:'#5f6b7a', maxRotation:0, autoSkipPadding:10}},
+        y:{stacked:true, beginAtZero:true, grid:{color:'#eef0f4'}, border:{display:false}, ticks:{font:{size:11}, color:'#5f6b7a', callback:v => copShort(v)}}
+      }
+    }
+  });
+  recalcular(charts[id]); charts[id].update('none');
+}
+function pintarBotones(id){
+  document.querySelectorAll(`.seg[data-chart=${id}] button`).forEach(b => b.setAttribute('aria-pressed', vista[id][b.dataset.v]));
+}
+function series(rows, keyFn, valFn, g){
+  const labels = [...new Set(rows.map(r => bucket(r.fecha, g)))].sort();
+  const m = {};
+  rows.forEach(r => { const b = bucket(r.fecha, g); const parts = keyFn(r);
+    parts.forEach(([k,v]) => { (m[k] ??= {})[b] = (m[k][b]||0) + v; }); });
+  return {labels, keys:Object.keys(m), get:k => labels.map(l => m[k][l] || 0)};
+}
+
+async function render(){
+  if (!live[cur] && !data[cur] && !subido[cur]) document.getElementById('upd').textContent = 'Conectando con Google Sheets…';
+  const cfg = DASH[cur], d = await load(cur);
+  document.getElementById('title').innerHTML = `${cfg.name} <span>${cfg.sub}</span>`;
+  document.getElementById('upd').innerHTML = `Datos actualizados:<br><b>${esc(d.actualizado)}</b><br><span class="src">${esc(d.fuente || '')}</span>` + (mcpEstado ? `<br><span style="color:#ffb4a8">${esc(mcpEstado)}</span>` : '') + (live[cur] ? `<br>Se actualiza solo cada ${MIN} min` : '');
+  document.getElementById('hGroup').textContent = 'Ventas totales por ' + (cur==='osuhome' ? 'línea productiva' : 'local');
+  document.getElementById('trendHint').textContent = 'Ventas apiladas por ' + (cur==='osuhome' ? 'línea' : 'local');
+
+  // filtros
+  const fG = document.getElementById('fGroup');
+  document.getElementById('fGroupLab').firstChild.textContent = cfg.dim + ' ';
+  const groups = [...new Set([...cfg.order, ...d.ventas.map(v => v.grupo)])].filter(g => d.ventas.some(v => v.grupo === g));
+  if (fG.dataset.dash !== cur){
+    fG.innerHTML = '<option value="">Todas</option>' + groups.map(g => `<option>${esc(g)}</option>`).join('');
+    fG.dataset.dash = cur;
+    const fechas = d.ventas.map(v => v.fecha).sort(); if (!fechas.length) fechas.push(new Date().toISOString().slice(0,10));
+    const fin = new Date(fechas[fechas.length-1] + 'T00:00:00'); fin.setDate(fin.getDate() - 45);
+    const lim = `${fin.getFullYear()}-${String(fin.getMonth()+1).padStart(2,'0')}-${String(fin.getDate()).padStart(2,'0')}`;
+    document.getElementById('fFrom').value = fechas.find(f => f >= lim) || fechas[0];  // últimos ~45 días
+    document.getElementById('fTo').value = fechas[fechas.length-1];
+  }
+  const from = document.getElementById('fFrom').value, to = document.getElementById('fTo').value, gsel = fG.value;
+  const rows = d.ventas.filter(v => (!from || v.fecha >= from) && (!to || v.fecha <= to) && (!gsel || v.grupo === gsel));
+  const gColors = colorMap(groups);
+
+  // KPIs
+  const total = rows.reduce((a,r) => a + r.total, 0), saldo = rows.reduce((a,r) => a + r.saldo, 0);
+  const conValor = rows.filter(r => r.total > 0).length;
+  document.getElementById('kTotal').textContent = copShort(total);
+  document.getElementById('kTotalSub').textContent = cop(total);
+  document.getElementById('kN').textContent = rows.length;
+  document.getElementById('kNSub').textContent = (rows.length - conValor) ? `${rows.length - conValor} sin valor de venta` : 'todos con valor';
+  document.getElementById('kAvg').textContent = copShort(conValor ? total/conValor : 0);
+  document.getElementById('kSaldo').textContent = copShort(saldo);
+  document.getElementById('kSaldoSub').textContent = total ? (saldo/total*100).toFixed(1) + '% de lo vendido' : '';
+
+  // por grupo
+  document.getElementById('groupBars').innerHTML = barsHTML(sumBy(rows, r => r.grupo, r => r.total), total, gColors);
+  const subWrap = document.getElementById('subWrap');
+  if (cur === 'osumueble'){
+    subWrap.style.display = '';
+    document.getElementById('subBars').innerHTML = barsHTML(sumBy(rows, r => r.sub || 'Sin ID_Local', r => r.total), total);
+  } else subWrap.style.display = 'none';
+
+  // tendencia ventas
+  const st = series(rows, r => [[r.grupo, r.total]], null, gran.trend);
+  const keysSorted = groups.filter(g => st.keys.includes(g));
+  stackedChart('cTrend', st.labels.map(l => fmtBucket(l, gran.trend)), keysSorted.map(k => ({k, data:st.get(k)})), gColors);
+
+  // pagos
+  const allPays = [...new Set([...PAY_ORDER, ...d.ventas.flatMap(v => Object.keys(v.pagos))])]
+                  .filter(p => d.ventas.some(v => v.pagos[p]));
+  const pColors = colorMap(allPays);
+  const payRows = []; rows.forEach(r => Object.entries(r.pagos).forEach(([k,v]) => payRows.push({k,v})));
+  const payTotal = payRows.reduce((a,p) => a + p.v, 0);
+  document.getElementById('payBars').innerHTML = barsHTML(sumBy(payRows, p => p.k, p => p.v), payTotal, pColors);
+  const sinPago = rows.filter(r => r.total > 0 && !Object.keys(r.pagos).length).length;
+  document.getElementById('payNote').innerHTML = sinPago
+    ? `<p class="note" style="margin-top:14px">${sinPago} de ${rows.length} pedidos no tienen ningún medio de pago registrado (columnas Efectivo…Sistecrédito vacías). Recaudo registrado: ${cop(payTotal)} de ${cop(total)} vendidos.</p>` : '';
+  const sp = series(rows, r => Object.entries(r.pagos), null, gran.pay);
+  stackedChart('cPay', sp.labels.map(l => fmtBucket(l, gran.pay)), allPays.filter(p => sp.keys.includes(p)).map(k => ({k, data:sp.get(k)})), pColors);
+
+  // vendedores y estados
+  document.getElementById('sellerBars').innerHTML = barsHTML(sumBy(rows, r => r.vendedor, r => r.total).slice(0,8), total);
+  const states = sumBy(rows, r => r.estado, r => r.total);
+  states.forEach(s => s.extra = rows.filter(r => r.estado === s.k).length + ' pedidos');
+  document.getElementById('stateBars').innerHTML = barsHTML(states, total);
+
+  // tabla
+  document.getElementById('nRows').textContent = rows.length;
+  document.getElementById('tbl').innerHTML = `<thead><tr><th>Fecha</th><th>${cfg.dim}</th>${cur==='osumueble'?'<th>ID_Local</th>':''}<th>Vendedor</th><th>Producto</th><th>Estado</th><th class="num">Valor</th><th class="num">Saldo</th></tr></thead><tbody>` +
+    rows.slice().sort((a,b) => b.fecha.localeCompare(a.fecha)).map(r => `<tr><td>${r.fecha}</td><td>${esc(r.grupo)}</td>${cur==='osumueble'?`<td>${esc(r.sub||'')}</td>`:''}<td>${esc(r.vendedor)}</td><td>${esc(r.producto)}</td><td>${esc(r.estado)}</td><td class="num">${cop(r.total)}</td><td class="num">${cop(r.saldo)}</td></tr>`).join('') + '</tbody>';
+
+  // calidad de datos
+  const fuera = d.ventas.filter(v => from && v.fecha < from);
+  const q = [];
+  (d.columnasFaltantes || []).length && q.push(`<b>Columnas que no encontré en la hoja:</b> ${d.columnasFaltantes.map(esc).join(', ')}. Revisa que el encabezado esté escrito igual.`);
+  (d.avisos || []).forEach(a => q.push(esc(a)));
+  d.descartadas.forEach(x => q.push(`Fila No. ${esc(x.n)} (${esc(x.fecha)}): <b>${esc(x.motivo)}</b>${x.total ? ' — valor ' + cop(x.total) : ''}. No se cuenta.`));
+  if (fuera.length) q.push(`${fuera.length} venta(s) con fecha anterior al filtro "Desde" (posible error de digitación: ${fuera.map(f => esc(f.fecha)).join(', ')}). Amplía el rango para verlas.`);
+  document.getElementById('qualityCard').innerHTML = q.length
+    ? `<div class="note"><b>Revisión de datos</b><ul>${q.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+}
+
+document.querySelectorAll('.nav[data-dash]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('on', x === b));
+  cur = b.dataset.dash; render();
+});
+if (DASH[location.hash.slice(1)]) {   // index.html#osumueble abre ese dashboard
+  cur = location.hash.slice(1);
+  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('on', x.dataset.dash === cur));
+}
+['fFrom','fTo','fGroup'].forEach(id => document.getElementById(id).onchange = render);
+[['trendGran','trend'],['payGran','pay']].forEach(([id,k]) =>
+  document.getElementById(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    gran[k] = b.dataset.g; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render();
+  }));
+document.querySelectorAll('.seg[data-chart] button').forEach(b => b.onclick = () => {
+  const id = b.parentNode.dataset.chart; vista[id][b.dataset.v] = !vista[id][b.dataset.v];
+  pintarBotones(id); if (charts[id]) { recalcular(charts[id]); charts[id].update(); }
+});
+// ---------- Evaluador ----------
+const evalCard = document.getElementById('evalCard');
+const verEval = () => { evalCard.hidden = location.hash !== '#evaluar'; };
+verEval(); addEventListener('hashchange', verEval);
+const evalMsgs = {};
+function evalReport(){
+  document.getElementById('evalOut').innerHTML = Object.entries(evalMsgs).map(([k, m]) => `<p class="res">${m}</p>`).join('');
+  document.getElementById('evalReset').hidden = !Object.keys(subido).length;
+}
+function aceptar(key, j, origen){
+  j.fuente = 'Evaluando: ' + origen;
+  j.actualizado = j.actualizado || new Date().toLocaleString('es-CO');
+  subido[key] = j;
+  document.getElementById('fGroup').dataset.dash = '';
+  const falt = j.columnasFaltantes || [];
+  const total = j.ventas.reduce((a, v) => a + v.total, 0);
+  evalMsgs[key] = `<b>${DASH[key].name}</b> (${esc(origen)}): ${j.ventas.length} ventas por ${cop(total)}, ${j.descartadas.length} filas descartadas · ` +
+    (falt.length ? `<span class="bad">faltan ${falt.length} columnas</span>` : '<span class="ok">columnas completas</span>') +
+    ((j.avisos || []).length ? ` · ${j.avisos.length} aviso(s), ver "Revisión de datos" abajo` : '');
+}
+function cargarLibreria(){
+  const cargar = src => new Promise((ok, mal) => {
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal;
+    document.head.appendChild(s);
+  });
+  if (window.XLSX) return Promise.resolve();
+  return cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')
+    .catch(() => cargar('vendor/xlsx.full.min.js'))
+    .catch(() => cargar('xlsx.full.min.js'));
+}
+['osuhome','osumueble'].forEach(key => {
+  const inp = document.getElementById(key === 'osuhome' ? 'upOsuhome' : 'upOsumueble');
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    evalMsgs[key] = `Leyendo ${esc(f.name)}…`; evalReport();
+    try {
+      await cargarLibreria();
+      const wb = XLSX.read(await f.arrayBuffer(), {cellDates:true});
+      const nombre = wb.SheetNames.find(n => n.trim().toLowerCase() === ('ventas ' + key)) ||
+                     wb.SheetNames.find(n => /ventas/i.test(n)) || wb.SheetNames[0];
+      const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombre], {header:1, raw:true, defval:null});
+      const j = Procesar.procesar(filas);
+      j.dimension = DASH[key].dim;
+      aceptar(key, j, `${f.name} › pestaña "${nombre}"`);
+    } catch (e) { evalMsgs[key] = `<span class="bad">No pude leer ${esc(f.name)}: ${esc(e.message)}</span>`; }
+    evalReport();
+    document.querySelector(`.nav[data-dash=${key}]`).click();
+  };
+});
+document.getElementById('jsonBtn').onclick = () => {
+  let j;
+  try { j = JSON.parse(document.getElementById('jsonIn').value); }
+  catch (e) { evalMsgs.json = '<span class="bad">Eso no es un JSON válido. Copia todo el texto que muestra la URL /exec.</span>'; return evalReport(); }
+  delete evalMsgs.json;
+  if (j.error) { evalMsgs.json = `<span class="bad">El Apps Script respondió con un error: ${esc(j.error)}</span>`; return evalReport(); }
+  if (j.ventas) aceptar(cur, j, 'respuesta pegada del Apps Script');
+  else ['osuhome','osumueble'].forEach(k => j[k] && j[k].ventas && aceptar(k, j[k], 'respuesta pegada del Apps Script'));
+  if (!Object.keys(evalMsgs).length) evalMsgs.json = '<span class="bad">El JSON no tiene ventas.</span>';
+  evalReport(); render();
+};
+document.getElementById('evalReset').onclick = () => {
+  Object.keys(subido).forEach(k => delete subido[k]);
+  Object.keys(evalMsgs).forEach(k => delete evalMsgs[k]);
+  document.getElementById('fGroup').dataset.dash = '';
+  evalReport(); render();
+};
+
+render();
+setInterval(() => { if (!live[cur]) { data = {}; render(); } }, MIN * 60 * 1000);
+</script>
+</body>
+</html>
